@@ -322,9 +322,16 @@ def _load_rec_assets():
             _rec_cache["rt_m"] = m_arr[order]
             _rec_cache["rt_off"] = np.searchsorted(
                 _rec_cache["rt_u"], np.arange(0, 162543, dtype="int32"))
-            # 片名 / 年份 / 类型
-            info = (mg.drop_duplicates("movie_id")
-                      .set_index("movie_id")[["title", "year"]].to_dict("index"))
+            # 片名 / 年份（用 movies 全表：movies_genres 由 explode 生成，
+            # 会漏掉 "(no genres listed)" 的影片，导致推荐片名为空）
+            mv_path = ROOT / "data/parquet/movies"
+            if mv_path.exists():
+                mv = pd.read_parquet(mv_path)[["movie_id", "title", "year"]]
+                info = (mv.drop_duplicates("movie_id")
+                          .set_index("movie_id").to_dict("index"))
+            else:
+                info = (mg.drop_duplicates("movie_id")
+                          .set_index("movie_id")[["title", "year"]].to_dict("index"))
             _rec_cache["info"] = info
         except Exception as e:  # noqa: BLE001
             _rec_cache["fz_err"] = f"{type(e).__name__}: {e}"
