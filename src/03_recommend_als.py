@@ -289,6 +289,20 @@ def main():
     model.write().overwrite().save(str(model_path))
     print(f"  模型已保存：{model_path.relative_to(C.ROOT)}")
 
+    # ---------- 3.7b 导出因子矩阵（看板据此现场给任意用户算 Top-10） ----------
+    uf = model.userFactors.select("id", "features").toPandas()
+    U = np.vstack(uf["features"].apply(lambda v: np.asarray(v, dtype=np.float32)).to_numpy())
+    cand_ids = set(int(x) for x in
+                   train.groupBy("movie_id").count().filter(F.col("count") >= 50)
+                   .select("movie_id").toPandas()["movie_id"])
+    keep = [i for i, m_ in enumerate(mid_arr) if int(m_) in cand_ids]
+    np.savez_compressed(
+        C.OUT_MODEL / "factors.npz",
+        user_ids=uf["id"].to_numpy(np.int32), user_factors=U,
+        item_ids=mid_arr[keep].astype(np.int32), item_factors=X[keep],
+    )
+    print(f"  因子矩阵已导出：factors.npz（用户 {len(uf):,} × {U.shape[1]}，候选物品 {len(keep):,}）")
+
     # ---------- 3.8 指标汇总 ----------
     lines = [
         "ALS 推荐模型评估汇总",

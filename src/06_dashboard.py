@@ -306,7 +306,50 @@ def _load_rec_assets():
                 "安装 pyarrow 可恢复推荐理由：pip install pyarrow"
             )
 
+        # ---- 因子矩阵：支持任意用户即时算推荐（不必预先跑过该用户）---- #
+        try:
+            import numpy as np
+            fz = np.load(MODEL / "factors.npz")
+            _rec_cache["U"] = fz["user_factors"]
+            _rec_cache["I"] = fz["item_factors"]
+            _rec_cache["i_ids"] = fz["item_ids"]
+            _rec_cache["u_pos"] = {int(u): i for i, u in enumerate(fz["user_ids"])}
+            # 用户已评分影片索引（按 user_id 排序，查询用二分定位）
+            u_arr = rt["user_id"].to_numpy("int32")
+            m_arr = rt["movie_id"].to_numpy("int32")
+            order = np.argsort(u_arr, kind="stable")
+            _rec_cache["rt_u"] = u_arr[order]
+            _rec_cache["rt_m"] = m_arr[order]
+            _rec_cache["rt_off"] = np.searchsorted(
+                _rec_cache["rt_u"], np.arange(0, 162543, dtype="int32"))
+            # 片名 / 年份 / 类型
+            info = (mg.drop_duplicates("movie_id")
+                      .set_index("movie_id")[["title", "year"]].to_dict("index"))
+            _rec_cache["info"] = info
+        except Exception as e:  # noqa: BLE001
+            _rec_cache["fz_err"] = f"{type(e).__name__}: {e}"
+
         return _rec_cache
+
+
+def _recs_from_factors(a: dict, user_id: int, k: int = 10):
+    """用因子向量现场算某个用户的 Top-k（点积），并剔除他已评分过的影片。"""
+    import numpy as np
+
+    pos = a.get("u_pos", {}).get(int(user_id))
+    if pos is None:
+        return None
+    scores = a["I"] @ a["U"][pos]
+    if "rt_off" in a:
+        off = a["rt_off"]
+        s, e = int(off[user_id]), int(off[user_id + 1]) if user_id + 1 < len(off) else len(a["rt_m"])
+        rated = a["rt_m"][s:e]
+        if len(rated):
+            mask = ~np.isin(a["i_ids"], rated)
+            scores = np.where(mask, scores, -1e9)
+    top = np.argpartition(-scores, k)[:k]
+    top = top[np.argsort(-scores[top])]
+    return [(int(a["i_ids"][j]), float(scores[j])) for j in top]
 
 
 def api_recommend(user_id: int) -> dict:
@@ -318,7 +361,44 @@ def api_recommend(user_id: int) -> dict:
     mine = rec[rec["user_id"] == user_id].sort_values("rank_in_list")
 
     if mine.empty:
-        # 冷启动：退回贝叶斯口碑榜
+        # 不在预计算示例里 → 用因子向量现场算（1~162,541 任意用户都能查）
+        live = _recs_from_factors(a, user_id)
+        if live:
+            info = a.get("info", {})
+            prefs = pref.get(user_id, [])
+            rows = []
+            for i, (mid, sc) in enumerate(live):
+                g = str(gmap.get(mid, ""))
+                hit = [x for x in g.split("/") if x and x in prefs]
+                if hit:
+                    reason = "因为你喜欢 " + "、".join(hit)
+                elif g:
+                    reason = "高分相似影片（" + "/".join(g.split("/")[:2]) + "）"
+                else:
+                    reason = "高分相似影片"
+                meta = info.get(mid, {})
+                yr = meta.get("year")
+                rows.append({
+                    "rank": i + 1,
+                    "movie_id": mid,
+                    "title": meta.get("title", ""),
+                    "year": int(yr) if yr is not None and yr == yr else "",
+                    "score": round(sc, 3),
+                    "reason": reason,
+                })
+            off = a.get("rt_off")
+            hist = (int(off[user_id + 1] - off[user_id])
+                    if off is not None and user_id + 1 < len(off) else None)
+            return {
+                "user_id": user_id,
+                "cold_start": False,
+                "prefs": prefs,
+                "rows": localize(rows),
+                "history": hist,
+                "warn": a.get("warn"),
+            }
+
+        # 用户不存在（如 999999）：冷启动，退回贝叶斯口碑榜
         best = read_csv_typed(STAT / "top_movies_best.csv")
         best.sort(key=lambda r: -(r.get("bayes_rating") or 0))
         rows = [{

@@ -96,7 +96,7 @@
       <div class="kv"><span class="k">稀疏度</span><span class="v">99.7%</span></div>
     </div>
     <div class="step">
-      <div class="step-h"><span class="t">可选</span>按 <code>F11</code> 全屏 → 点左侧「大屏」</div>
+      <div class="step-h"><span class="t">可选</span>按 <code>F11</code> 全屏 → 点顶部「大屏」</div>
       <div class="say">一屏深色总览：4 个 KPI + 热门榜 + 类型占比 + 年度趋势 + 实时流 + 标签词云 + 底部滚动条，10 秒讲完「这就是整套系统的门面」，再按 <code>Esc</code> 回「总览」继续。</div>
     </div>
   </div>
@@ -104,7 +104,7 @@
   <div class="card">
     <h2>第 2 步 榜单（1:30–3:00）</h2>
     <div class="step">
-      <div class="step-h"><span class="t">操作</span>点左侧「榜单」</div>
+      <div class="step-h"><span class="t">操作</span>点顶部「榜单」</div>
       <div class="say">直接按平均分排会出错：一部只有 1 个人打 5 分的片会排第一。所以我用了<b>贝叶斯平均</b>，公式是 WR = v/(v+m)·R + m/(v+m)·C，评分少的时候往全库均分 3.5 拉。</div>
       <div class="say">左边是热门榜（按评价人数），右边是口碑榜（按贝叶斯平均）。看下面这张<b>名次差表</b>——有些片热门榜第 3、口碑榜第 47，这就是「叫座不叫好」。</div>
     </div>
@@ -113,7 +113,7 @@
   <div class="card">
     <h2>第 3 步 模型（3:00–4:30）</h2>
     <div class="step">
-      <div class="step-h"><span class="t">操作</span>点左侧「模型」</div>
+      <div class="step-h"><span class="t">操作</span>点顶部「模型」</div>
       <div class="say">ALS 把 162,541×59,047 的矩阵拆成 162,541×20 和 20×59,047 两个小矩阵，预测分就是两个向量的点积。RMSE <b>0.8264</b>，比最好的基线（物品均值 0.9641）好 14.3%。</div>
       <div class="say"><b>全库 P@10 是 0、候选池 0.0215（热门基线 0.0609），我特意保留没美化。</b>因为它优化的是评分拟合不是排序——工业界用「召回→排序」两阶段，我的候选池口径就是简化版。</div>
     </div>
@@ -127,7 +127,7 @@
   <div class="card">
     <h2>第 4 步 实时流（4:30–7:30）★ 最出彩</h2>
     <div class="step">
-      <div class="step-h"><span class="t">操作 1</span>点「实时流」，开右上角「自动刷新」</div>
+      <div class="step-h"><span class="t">操作 1</span>点顶部「实时流」，开右上角「自动刷新」</div>
       <div class="say">现在是离线结果。我现场跑一次实时流——注意看，榜单会自己跳。</div>
     </div>
     <div class="step">
@@ -152,7 +152,7 @@
   <div class="card">
     <h2>第 5 步 推荐查询（7:30–9:00）</h2>
     <div class="step">
-      <div class="step-h"><span class="t">操作</span>点「推荐查询」→ 输入 <code>100</code> → 查询</div>
+      <div class="step-h"><span class="t">操作</span>点顶部「推荐查询」→ 输入 <code>100</code> → 查询</div>
       <div class="say">这是给用户 100 的 Top-10，每条带推荐理由——「因为你喜欢 Comedy、Romance」。他的历史高分片正是这三个类型，推荐方向和偏好对得上。</div>
     </div>
     <div class="step">
