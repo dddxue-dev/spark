@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>演示操作卡 · 影视推荐系统</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 11px; line-height: 1.5; color: #1a2332; margin: 0; padding: 8px 14px; background: #fff; }
+  h1 { font-size: 19px; margin: 0 0 2px; letter-spacing: .5px; }
+  .sub { color: #6b7a8d; font-size: 10.5px; margin-bottom: 8px; }
+  .timeline { display: flex; gap: 3px; margin-bottom: 9px; }
+  .tl { flex: 1; border-radius: 4px; padding: 4px 5px; color: #fff; font-size: 9.5px; line-height: 1.3; }
+  .tl b { display: block; font-size: 10.5px; }
+  .c1 { background: #2E6CA5; } .c2 { background: #3A7CA5; } .c3 { background: #4A8FB0; }
+  .c4 { background: #C97B2D; } .c5 { background: #7A5EA8; } .c6 { background: #3F8F6B; }
+  .cols { display: flex; gap: 11px; }
+  .col { flex: 1; }
+  .card { border: 1px solid #d8e1ea; border-radius: 5px; padding: 7px 9px; margin-bottom: 7px; }
+  .card h2 { font-size: 12px; margin: 0 0 5px; color: #1a3a5c; border-left: 3px solid #2E6CA5; padding-left: 6px; }
+  .step { margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px dashed #e3e9ef; }
+  .step:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .step-h { font-weight: 700; color: #1a3a5c; font-size: 11px; margin-bottom: 3px; }
+  .step-h .t { color: #C97B2D; font-family: Consolas, monospace; font-size: 10px; margin-right: 4px; }
+  code, .cmd { font-family: Consolas, "Courier New", monospace; font-size: 10px; }
+  .cmd { display: block; background: #f3f6f9; border-left: 2px solid #93a7bc; padding: 3px 6px; margin: 3px 0; white-space: pre-wrap; word-break: break-all; color: #243447; border-radius: 2px; }
+  .say { background: #eef4fa; border-left: 2px solid #2E6CA5; padding: 3px 6px; margin: 3px 0; color: #1f3a55; }
+  .say::before { content: "说："; font-weight: 700; color: #2E6CA5; }
+  .exp { color: #2f6b4a; background: #eff7f2; border-left: 2px solid #3F8F6B; padding: 3px 6px; margin: 3px 0; }
+  .exp::before { content: "看到："; font-weight: 700; }
+  .warn { background: #fdf4e9; border: 1px solid #e6c08a; border-radius: 4px; padding: 5px 7px; margin-bottom: 5px; }
+  .warn b { color: #a05a10; }
+  ul { margin: 3px 0; padding-left: 16px; }
+  li { margin-bottom: 1px; }
+  .kv { display: flex; gap: 4px; margin-bottom: 2px; }
+  .kv .k { color: #6b7a8d; flex: 0 0 46px; }
+  .kv .v { font-family: Consolas, monospace; color: #1a3a5c; font-weight: 600; }
+  .foot { margin-top: 6px; color: #8a99a8; font-size: 9.5px; text-align: center; border-top: 1px solid #e3e9ef; padding-top: 5px; }
+  .tag { display: inline-block; background: #eef4fa; color: #2E6CA5; border-radius: 3px; padding: 0 4px; font-size: 9.5px; margin-right: 3px; }
+</style>
+</head>
+<body>
+
+<h1>演示操作卡 · 基于 Spark 的影视平台用户行为分析与影片推荐</h1>
+<div class="sub">10 分钟 · 6 段 · 全程用看板 + 终端 · 打不开看板就开 docs/零基础复现与交付手册.html</div>
+
+<div class="timeline">
+  <div class="tl c1"><b>0:00</b>总览</div>
+  <div class="tl c2"><b>1:30</b>榜单</div>
+  <div class="tl c3"><b>3:00</b>模型</div>
+  <div class="tl c4"><b>4:30</b>实时流</div>
+  <div class="tl c5"><b>7:30</b>推荐查询</div>
+  <div class="tl c6"><b>9:00</b>验收</div>
+</div>
+
+<div class="cols">
+<!-- 左栏 -->
+<div class="col">
+
+  <div class="card">
+    <h2>演示前 10 分钟（进教室前）</h2>
+    <div class="step">
+      <div class="step-h"><span class="t">①</span>启动看板</div>
+      <div class="cmd">cd /d/大数据
+.tools/py311/tools/python.exe src/06_dashboard.py</div>
+      <div class="exp">浏览器自动打开 http://127.0.0.1:8770/</div>
+    </div>
+    <div class="step">
+      <div class="step-h"><span class="t">②</span>开 3 个终端窗口（别关）</div>
+      <ul>
+        <li>终端 1：流作业（等会用）</li>
+        <li>终端 2：数据生成器（等会用）</li>
+        <li>终端 3：验收脚本</li>
+      </ul>
+    </div>
+    <div class="step">
+      <div class="step-h"><span class="t">③</span>确认产物齐全</div>
+      <div class="cmd">.tools/py311/tools/python.exe src/verify.py</div>
+      <div class="exp">最后一行 <code>36/36 通过</code></div>
+    </div>
+    <div class="warn"><b>必须提前做：</b>录屏一遍全流程存手机里。断网/崩环境时放录屏救场。</div>
+  </div>
+
+  <div class="card">
+    <h2>现场 6 步 · 第 1 步 总览（0:00–1:30）</h2>
+    <div class="step">
+      <div class="step-h"><span class="t">操作</span>看板停在「总览」</div>
+      <div class="say">我做的是基于 Spark 的影视平台用户行为分析与影片推荐。数据是 MovieLens 25M 的 2,500 万条真实评分，16.2 万用户、5.9 万部电影，<b>稀疏度 99.7%</b>——这张评分表 99.7% 是空的，这就是推荐系统要解决的核心问题。</div>
+      <div class="say">技术上是 Lambda 架构：批处理层做 14 张统计表和 ALS 推荐，速度层做实时榜单，服务层是这个看板。</div>
+    </div>
+    <div class="step">
+      <div class="step-h"><span class="t">指着</span>4 个 KPI</div>
+      <div class="kv"><span class="k">评分</span><span class="v">25,000,095</span></div>
+      <div class="kv"><span class="k">用户</span><span class="v">162,541</span></div>
+      <div class="kv"><span class="k">电影</span><span class="v">59,047</span></div>
+      <div class="kv"><span class="k">稀疏度</span><span class="v">99.7%</span></div>
+    </div>
+    <div class="step">
+      <div class="step-h"><span class="t">可选</span>按 <code>F11</code> 全屏 → 点左侧「大屏」</div>
+      <div class="say">一屏深色总览：4 个 KPI + 热门榜 + 类型占比 + 年度趋势 + 实时流 + 标签词云 + 底部滚动条，10 秒讲完「这就是整套系统的门面」，再按 <code>Esc</code> 回「总览」继续。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>第 2 步 榜单（1:30–3:00）</h2>
+    <div class="step">
+      <div class="step-h"><span class="t">操作</span>点左侧「榜单」</div>
+      <div class="say">直接按平均分排会出错：一部只有 1 个人打 5 分的片会排第一。所以我用了<b>贝叶斯平均</b>，公式是 WR = v/(v+m)·R + m/(v+m)·C，评分少的时候往全库均分 3.5 拉。</div>
+      <div class="say">左边是热门榜（按评价人数），右边是口碑榜（按贝叶斯平均）。看下面这张<b>名次差表</b>——有些片热门榜第 3、口碑榜第 47，这就是「叫座不叫好」。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>第 3 步 模型（3:00–4:30）</h2>
+    <div class="step">
+      <div class="step-h"><span class="t">操作</span>点左侧「模型」</div>
+      <div class="say">ALS 把 162,541×59,047 的矩阵拆成 162,541×20 和 20×59,047 两个小矩阵，预测分就是两个向量的点积。RMSE <b>0.8264</b>，比最好的基线（物品均值 0.9641）好 14.3%。</div>
+      <div class="say"><b>全库 P@10 是 0、候选池 0.0215（热门基线 0.0609），我特意保留没美化。</b>因为它优化的是评分拟合不是排序——工业界用「召回→排序」两阶段，我的候选池口径就是简化版。</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 右栏 -->
+<div class="col">
+
+  <div class="card">
+    <h2>第 4 步 实时流（4:30–7:30）★ 最出彩</h2>
+    <div class="step">
+      <div class="step-h"><span class="t">操作 1</span>点「实时流」，开右上角「自动刷新」</div>
+      <div class="say">现在是离线结果。我现场跑一次实时流——注意看，榜单会自己跳。</div>
+    </div>
+    <div class="step">
+      <div class="step-h"><span class="t">操作 2</span>终端 1 跑流作业</div>
+      <div class="cmd">.tools/py311/tools/python.exe src/04_stream_job.py \
+  --query-seconds 120</div>
+      <div class="exp">出现「已启动 3 个流查询」</div>
+    </div>
+    <div class="step">
+      <div class="step-h"><span class="t">操作 3</span>终端 2 跑数据生成器</div>
+      <div class="cmd">.tools/py311/tools/python.exe src/04_stream_producer.py \
+  --batches 10 --rate 120 --interval 1</div>
+      <div class="exp">每秒一行「第 N 批 → events_xxx.json (121 条)」，约 10 秒跑完</div>
+    </div>
+    <div class="step">
+      <div class="step-h"><span class="t">看板</span>实时流面板</div>
+      <div class="say">三路输出：A 热门榜（1 分钟窗口）、B 跳出率告警（5 分钟窗口，阈值 40%）、C 全局指标。看 B 那张表——Goodbye Lover 跳出率 63%，触发了告警。</div>
+      <div class="say">流处理三个概念：<b>窗口</b>（按时间切片）、<b>水位线</b>（最多等 10 分钟迟到数据）、<b>近似去重</b>（流式不支持 countDistinct，用 HyperLogLog）。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>第 5 步 推荐查询（7:30–9:00）</h2>
+    <div class="step">
+      <div class="step-h"><span class="t">操作</span>点「推荐查询」→ 输入 <code>100</code> → 查询</div>
+      <div class="say">这是给用户 100 的 Top-10，每条带推荐理由——「因为你喜欢 Comedy、Romance」。他的历史高分片正是这三个类型，推荐方向和偏好对得上。</div>
+    </div>
+    <div class="step">
+      <div class="step-h"><span class="t">操作</span>再输 <code>999999</code> → 查询</div>
+      <div class="say">这是冷启动——用户不存在，模型没数据，走热门兜底。这就是真实推荐系统必须处理的情况。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>第 6 步 收尾验收（9:00–10:00）</h2>
+    <div class="step">
+      <div class="step-h"><span class="t">操作</span>终端 3</div>
+      <div class="cmd">.tools/py311/tools/python.exe src/verify.py</div>
+      <div class="exp">36/36 通过</div>
+      <div class="say">这是验收脚本，36 项检查。其中有 7 项是<b>绕过 Spark、用 pandas 从原始 CSV 独立重算</b>，和 Spark 的结果逐项对账，七个数字完全吻合——证明统计口径没错。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>应急（30 秒内处理）</h2>
+    <div class="warn"><b>看板打不开</b> → 打开 <code>docs/零基础复现与交付手册.html</code>，14 张图都在里面</div>
+    <div class="warn"><b>流作业报错</b> → 「实时部分我录了屏」，放录屏</div>
+    <div class="warn"><b>Spark 起不来</b> → 直接展示 <code>output/</code> 目录的产物，说「结果已落盘」</div>
+    <div class="warn"><b>老师问不会的</b> → 「这块我实现时用的是 XX，原理层面我回去再确认」</div>
+  </div>
+
+  <div class="card">
+    <h2>三个加分点（主动说）</h2>
+    <ul>
+      <li><b>主动暴露短板</b>：P@10 全库 0、候选池 0.0215（热门基线 0.0609）不好看，但解释清楚「优化拟合不是排序」反而证明你真懂</li>
+      <li><b>时区陷阱</b>：MovieLens 时间戳是 UTC，峰值在 UTC 0–6 点，换算美东是前晚 19 点到凌晨 1 点</li>
+      <li><b>现场跑 verify</b>：pandas 独立复算对账，比口头保证有力</li>
+    </ul>
+  </div>
+
+</div>
+</div>
+
+<div class="foot">演示操作卡 · 影视平台用户行为分析与影片推荐 · 2026-12</div>
+
+</body>
+</html>

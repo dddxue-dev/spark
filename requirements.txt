@@ -1,0 +1,7 @@
+# 本项目锁定版本（Python 3.8 ~ 3.12 均可；3.13 与 PySpark 3.5 的 worker 不兼容）
+pyspark==3.5.1
+pandas>=2.0,<3.0
+numpy>=1.24,<3.0
+matplotlib>=3.7,<4.0
+# 可视化看板（06_dashboard.py）读 parquet 用；缺失时看板仍可运行，只是推荐理由降级
+pyarrow>=14.0

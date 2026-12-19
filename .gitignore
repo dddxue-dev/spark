@@ -1,0 +1,33 @@
+# ---------- 数据与产物不入库 ----------
+# 原始数据（ml-25m 678 MB）、清洗后的 Parquet（494 MB）、运行产物（output/）
+# 以及打包好的交付包（dist/）都不进仓库；需要时用 src/00_download.py 与 run_all.py 重建。
+data/raw/*
+data/parquet/
+data/synthetic/
+output/
+dist/
+!data/raw/.gitkeep
+
+# ---------- 构建与过程文件 ----------
+.docbuild/
+*.bak
+*.log
+
+# ---------- 环境 ----------
+.venv/
+venv/
+.tools/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# ---------- 系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 编辑器 / 工具 ----------
+.vscode/
+.idea/
+.slidep/
+.workbuddy-ai/

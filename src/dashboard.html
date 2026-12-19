@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spark 影视分析看板</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --navy:#12324F; --navy-2:#1B4B7A; --navy-3:#2E6CA5;
+  --accent:#D98A21; --ok:#2F7D5B; --danger:#C0392B;
+  --text:#1A2430; --muted:#65727F; --line:#E3E8EE; --line-2:#EFF3F7;
+  --bg:#F4F6F9; --card:#fff;
+  --mono:"Consolas","SF Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+  --r:10px; --sh:0 1px 2px rgba(20,30,42,.05),0 6px 18px -10px rgba(20,30,42,.14);
+}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+
+/* ---------- 顶栏 ---------- */
+header{
+  position:fixed;top:0;left:0;right:0;height:58px;z-index:20;
+  background:var(--navy);color:#fff;display:flex;align-items:center;
+  padding:0 20px;gap:16px;box-shadow:0 1px 0 rgba(255,255,255,.06);
+}
+header .logo{display:flex;align-items:center;gap:11px}
+header .logo .mk{
+  width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#2E6CA5,#D98A21);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;letter-spacing:-.5px
+}
+header .logo .tt{font-size:15px;font-weight:700;letter-spacing:.01em}
+header .logo .st{font-size:11px;color:#9DB6CC;margin-top:-2px}
+header .spacer{flex:1}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;font-size:12px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);
+  padding:5px 11px;border-radius:999px;color:#D6E4F0
+}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:#7F8FA0}
+.pill.ok .dot{background:#4ADE80;box-shadow:0 0 0 3px rgba(74,222,128,.18)}
+.pill.bad .dot{background:#F87171}
+.hbtn{
+  display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-family:var(--sans);
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;
+  padding:6px 12px;border-radius:8px;cursor:pointer;transition:.15s
+}
+.hbtn:hover{background:rgba(255,255,255,.2)}
+.hbtn.on{background:var(--accent);border-color:var(--accent);color:#3A2500;font-weight:700}
+.hbtn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* ---------- 侧栏 ---------- */
+nav{
+  position:fixed;top:58px;left:0;bottom:0;width:190px;z-index:15;
+  background:#0E2942;padding:14px 10px;overflow-y:auto
+}
+nav a{
+  display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:8px;
+  color:#9DB6CC;font-size:13.5px;text-decoration:none;margin-bottom:2px;transition:.15s
+}
+nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+nav a.on{background:var(--navy-3);color:#fff;font-weight:700}
+nav a i{width:15px;text-align:center;font-style:normal;font-size:12px;opacity:.75}
+nav .grp{font-size:10.5px;color:#5E7C96;letter-spacing:.12em;padding:14px 12px 6px;font-weight:700}
+
+/* ---------- 主体 ---------- */
+main{margin:58px 0 0 190px;padding:20px 22px 40px}
+.panel{display:none}
+.panel.on{display:block}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g23{grid-template-columns:1.15fr .85fr}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:16px 18px}
+.card.tight{padding:14px 16px}
+.card h3{margin:0;font-size:13.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card h3 .sub{font-size:11.5px;color:var(--muted);font-weight:400}
+.card .hint{font-size:11.5px;color:var(--muted);margin:4px 0 14px}
+
+/* KPI */
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--navy-3)}
+.kpi.a::before{background:var(--accent)}
+.kpi.g::before{background:var(--ok)}
+.kpi .k{font-size:11.5px;color:var(--muted);letter-spacing:.02em}
+.kpi .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.25;margin-top:2px}
+.kpi .v small{font-size:12px;font-weight:600;color:var(--muted);margin-left:3px}
+.kpi .d{font-size:11px;color:var(--muted);margin-top:1px}
+
+/* 横向条形（榜单/类型） */
+.rows{display:flex;flex-direction:column;gap:9px;margin-top:6px}
+.row{display:grid;grid-template-columns:20px 1fr 72px;gap:10px;align-items:center;font-size:12.5px}
+.row .n{font-family:var(--mono);font-size:11px;color:#9AA7B4;text-align:right}
+.row .m{min-width:0}
+.row .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.row .t em{font-style:normal;color:var(--muted);font-size:11px;margin-left:4px}
+.row .bar{height:6px;background:var(--line-2);border-radius:3px;overflow:hidden;margin-top:4px}
+.row .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#2E6CA5,#4E86B8);width:0;transition:width .7s cubic-bezier(.2,.7,.2,1)}
+.row .v{font-family:var(--mono);font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.row.top .bar i{background:linear-gradient(90deg,#D98A21,#E8A33D)}
+.row.top .t{font-weight:600}
+
+/* 竖条（评分分布） */
+.vbars{display:flex;align-items:flex-end;gap:7px;height:150px;margin-top:10px}
+.vbars .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
+.vbars .b{width:100%;background:linear-gradient(180deg,#4E86B8,#2E6CA5);border-radius:3px 3px 0 0;height:0;transition:height .7s ease}
+.vbars .b.hi{background:linear-gradient(180deg,#E8A33D,#D98A21)}
+.vbars .x{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.vbars .p{font-size:9.5px;color:#93A1AE;font-variant-numeric:tabular-nums}
+
+/* 表格 */
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
+table.tb th{text-align:left;font-size:11px;letter-spacing:.05em;color:var(--muted);font-weight:700;padding:7px 9px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+table.tb td{padding:7px 9px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+table.tb tr:last-child td{border-bottom:none}
+table.tb tr:hover td{background:#FAFCFE}
+table.tb .num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+table.tb .hl{color:var(--navy-3);font-weight:700}
+.tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:999px;background:#EDF3F9;color:var(--navy-3);font-weight:600}
+.tag.warn{background:#FDF1E0;color:#9A6413}
+.tag.bad{background:#FBEAE8;color:#A93226}
+.tag.ok{background:#E9F5EF;color:#1F6B4C}
+
+/* 实时 */
+.live-dot{width:7px;height:7px;border-radius:50%;background:#C0392B;display:inline-block;margin-right:6px;animation:blink 1.4s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* 推荐 */
+.search{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.search input{
+  flex:1;min-width:180px;padding:10px 14px;border:1px solid var(--line);border-radius:9px;
+  font-size:14px;font-family:var(--sans);outline:none;transition:.15s
+}
+.search input:focus{border-color:var(--navy-3);box-shadow:0 0 0 3px rgba(46,108,165,.12)}
+.btn{
+  padding:10px 18px;border:none;border-radius:9px;background:var(--navy-2);color:#fff;
+  font-size:13.5px;font-weight:600;font-family:var(--sans);cursor:pointer;transition:.15s
+}
+.btn:hover{background:var(--navy-3)}
+.btn.ghost{background:#fff;color:var(--navy-2);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--line-2)}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{
+  font-size:12px;padding:5px 11px;border-radius:999px;background:#fff;
+  border:1px solid var(--line);color:var(--muted);cursor:pointer;font-family:var(--mono)
+}
+.chip:hover{border-color:var(--navy-3);color:var(--navy-3)}
+
+.empty{padding:34px 20px;text-align:center;color:var(--muted);font-size:13px}
+.empty b{display:block;color:var(--text);margin-bottom:6px;font-size:13.5px}
+.warnbar{background:#FFF8EC;border:1px solid #F2DFBE;color:#7A4A0C;padding:9px 13px;border-radius:8px;font-size:12.5px;margin-bottom:12px}
+
+/* SVG 图 */
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart text{font-family:var(--sans);font-size:10.5px;fill:#7A8794}
+svg.chart .gl{stroke:#EDF1F5;stroke-width:1}
+svg.chart .ax{stroke:#D9E1E8;stroke-width:1}
+svg.chart .ln{fill:none;stroke:#2E6CA5;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+svg.chart .pt{fill:#fff;stroke:#2E6CA5;stroke-width:2}
+svg.chart .vl{font-size:10px;fill:#5B6875;font-weight:600}
+
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+
+footer{margin:26px 0 0;color:var(--muted);font-size:11.5px;text-align:center}
+
+@media (max-width:1180px){
+  .g4{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:1fr 1fr}
+  .g23,.g2{grid-template-columns:1fr}
+}
+@media (max-width:820px){
+  nav{display:none}
+  main{margin-left:0;padding:14px}
+  .g3,.g4{grid-template-columns:1fr}
+  header .logo .st{display:none}
+}
+
+/* ---------- 大屏（一屏总览，演示用） ---------- */
+.screen{
+  --text:#E6EEF8; --muted:#8FA6BF; --line-2:rgba(255,255,255,.08); --line:rgba(255,255,255,.12);
+  background:radial-gradient(1200px 500px at 50% -10%,#17335A 0%,#0B1729 60%,#081220 100%);
+  color:var(--text);border-radius:14px;padding:16px 18px 14px;border:1px solid #1C3350;
+  min-height:calc(100vh - 118px);display:flex;flex-direction:column
+}
+.screen svg.chart .gl{stroke:rgba(255,255,255,.08)}
+.screen svg.chart .ax{stroke:rgba(255,255,255,.18)}
+.screen svg.chart text{fill:#8FA6BF}
+.screen .row .bar{background:rgba(255,255,255,.08)}
+.screen .row .n{color:#6E88A3}
+.screen .row .v{color:#CFE3F7}
+.screen .row .t em{color:#8FA6BF}
+.screen .sc-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px}
+.screen .sc-title{font-size:19px;font-weight:800;letter-spacing:.08em}
+.screen .sc-sub{font-size:11.5px;color:#7E97B3;margin-top:2px}
+.screen .sc-clock{font-family:var(--mono);font-size:20px;color:#7FD3FF;letter-spacing:.06em}
+.screen .sc-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.screen .sc-kpi{background:linear-gradient(180deg,rgba(46,108,165,.22),rgba(46,108,165,.08));border:1px solid rgba(90,150,210,.28);border-radius:10px;padding:8px 14px}
+.screen .sc-kpi .v{font-size:22px;font-weight:800;color:#7FD3FF;font-variant-numeric:tabular-nums;line-height:1.3}
+.screen .sc-kpi .k{font-size:11px;color:#8FA6BF}
+.screen .sc-grid{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:12px;flex:1}
+.screen .sc-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.screen .sc-card{background:rgba(255,255,255,.035);border:1px solid rgba(120,160,210,.18);border-radius:10px;padding:10px 12px}
+.screen .sc-card h4{margin:0 0 8px;font-size:12px;font-weight:700;color:#9FC3E8;letter-spacing:.1em}
+.screen .sc-live{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:#8FA6BF;margin-bottom:4px}
+.screen .sc-live b{color:#7FD3FF;font-family:var(--mono);font-size:14px;margin-left:4px}
+.screen .sc-cloud{display:flex;flex-wrap:wrap;gap:5px 11px;align-items:center;justify-content:center;min-height:120px}
+.screen .sc-cloud span{line-height:1.05}
+.screen .sc-ticker{margin-top:12px;overflow:hidden;border-top:1px solid rgba(120,160,210,.18);padding-top:8px;height:26px}
+.screen .sc-tick-in{display:inline-block;white-space:nowrap;animation:scTicker 46s linear infinite;font-size:12px;color:#9FB6CE}
+.screen .sc-tick-in b{color:#FFD08A;font-weight:600}
+@keyframes scTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.screen .rows{gap:5px;margin-top:4px}
+.screen .row .t{font-size:11.5px}
+.screen .row .v{font-size:11.5px}
+.screen .row .bar{height:5px;margin-top:3px}
+.screen .sc-cloud{min-height:96px;gap:4px 9px}
+@media (max-width:1100px){.screen .sc-grid{grid-template-columns:1fr}.screen .sc-kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="mk">SP</div>
+    <div>
+      <div class="tt">Spark 影视分析看板</div>
+      <div class="st">MovieLens 25M · 25,000,095 条评分 · Lambda 架构</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button class="hbtn" id="refreshBtn" title="重新拉取数据">
+    <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+    刷新
+  </button>
+  <button class="hbtn" id="autoBtn" title="每 2 秒自动刷新">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    自动刷新
+  </button>
+</header>
+
+<nav>
+  <a href="#" data-p="screen"><i>▣</i>大屏</a>
+  <div class="grp">离线分析</div>
+  <a href="#" class="on" data-p="overview"><i>◧</i>总览</a>
+  <a href="#" data-p="rank"><i>★</i>榜单</a>
+  <a href="#" data-p="genre"><i>◈</i>类型</a>
+  <a href="#" data-p="time"><i>◷</i>时间</a>
+  <a href="#" data-p="model"><i>◉</i>模型</a>
+  <div class="grp">在线与查询</div>
+  <a href="#" data-p="stream"><i>≋</i>实时流</a>
+  <a href="#" data-p="rec"><i>☰</i>推荐查询</a>
+</nav>
+
+<main>
+
+
+<!-- ========== 大屏 ========== -->
+<section class="panel" id="p-screen">
+  <div class="screen">
+    <div class="sc-head">
+      <div>
+        <div class="sc-title">影视平台用户行为分析 · 数据大屏</div>
+        <div class="sc-sub">MovieLens 25M · 25,000,095 条评分 · 162,541 用户 · 59,047 部电影 · Lambda 架构</div>
+      </div>
+      <div class="sc-clock" id="scClock">--:--:--</div>
+    </div>
+    <div class="sc-kpis">
+      <div class="sc-kpi"><div class="v" id="sc1">–</div><div class="k">评分总数</div></div>
+      <div class="sc-kpi"><div class="v" id="sc2">–</div><div class="k">用户数</div></div>
+      <div class="sc-kpi"><div class="v" id="sc3">–</div><div class="k">电影数</div></div>
+      <div class="sc-kpi"><div class="v" id="sc4">–</div><div class="k">ALS RMSE</div></div>
+    </div>
+    <div class="sc-grid">
+      <div class="sc-col">
+        <div class="sc-card"><h4>热门榜 TOP 8（按评价人数）</h4><div class="rows" id="scHot"></div></div>
+        <div class="sc-card"><h4>类型分布（评分量）</h4><div class="rows" id="scGenre"></div></div>
+      </div>
+      <div class="sc-col">
+        <div class="sc-card"><h4>评分量年度趋势</h4><div id="scYear"></div></div>
+        <div class="sc-card"><h4>实时流 · 最新窗口</h4><div class="sc-live" id="scLive"></div><div id="scLiveChart"></div></div>
+      </div>
+      <div class="sc-col">
+        <div class="sc-card"><h4>口碑榜 TOP 8（贝叶斯平均）</h4><div class="rows" id="scBest"></div></div>
+        <div class="sc-card"><h4>用户标签词云（高频 50 词）</h4><div class="sc-cloud" id="scCloud"></div></div>
+      </div>
+    </div>
+    <div class="sc-ticker"><div class="sc-tick-in" id="scTicker"></div></div>
+  </div>
+</section>
+
+<!-- ========== 总览 ========== -->
+<section class="panel on" id="p-overview">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="kpi"><div class="k">评分总数</div><div class="v" id="k1">–</div><div class="d">全量评分记录数</div></div>
+    <div class="kpi"><div class="k">用户数</div><div class="v" id="k2">–</div><div class="d" id="k2d">参与建模的用户</div></div>
+    <div class="kpi a"><div class="k">数据稀疏度</div><div class="v" id="k3">–</div><div class="d">评分矩阵空格占比</div></div>
+    <div class="kpi g"><div class="k">平均评分</div><div class="v" id="k4">–</div><div class="d">全体评分的算术平均</div></div>
+  </div>
+
+  <div class="grid g23">
+    <div class="card">
+      <h3>评分分布 <span class="sub">10 档 · 共 25,000,095 条</span></h3>
+      <p class="hint">用户明显倾向 3~4 分，两端极少。4 分一档独占 26.6%。</p>
+      <div class="vbars" id="distBars"></div>
+    </div>
+    <div class="card">
+      <h3>用户活跃度分层</h3>
+      <p class="hint">少数高活用户贡献了绝大部分评分。</p>
+      <div class="rows" id="levelRows"></div>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card tight"><h3>清洗结果</h3><div class="rows" id="cleanRows"></div></div>
+    <div class="card tight"><h3>数据质量</h3>
+      <table class="tb"><tbody id="dqTable"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 榜单 ========== -->
+<section class="panel" id="p-rank">
+  <div class="grid g2">
+    <div class="card">
+      <h3>热门榜 <span class="sub">按评价人数</span></h3>
+      <p class="hint">评价人数越多说明越大众，但「火」不等于「好」。</p>
+      <div class="rows" id="hotRows"></div>
+    </div>
+    <div class="card">
+      <h3>口碑榜 <span class="sub">按贝叶斯平均</span></h3>
+      <p class="hint">WR = v/(v+m)×R + m/(v+m)×C，把评价数少的片往全局均分 3.5 拉，修正小样本偏置。</p>
+      <div class="rows" id="bestRows"></div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3>两榜差异</h3>
+      <p class="hint">同一部片在两个榜上的名次差，绝对值越大说明「叫座不叫好」或反之。</p>
+      <table class="tb"><thead><tr><th>影片</th><th class="num">热门名次</th><th class="num">口碑名次</th><th class="num">名次差</th></tr></thead><tbody id="diffTable"></tbody></table>
+    </div>
+    <div class="card">
+      <h3>评分波动最大的片</h3>
+      <p class="hint">标准差大说明评价两极分化，这类片不适合只看均分。</p>
+      <table class="tb"><thead><tr><th>影片</th><th class="num">评价数</th><th class="num">均分</th><th class="num">标准差</th></tr></thead><tbody id="stdTable"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 类型 ========== -->
+<section class="panel" id="p-genre">
+  <div class="grid g23">
+    <div class="card">
+      <h3>各类型评分量 <span class="sub">一条评分可属多个类型</span></h3>
+      <p class="hint">Drama 与 Comedy 占据绝对主流，两者合计超过一半。</p>
+      <div class="rows" id="genreRows"></div>
+    </div>
+    <div class="card">
+      <h3>类型均分轮廓</h3>
+      <p class="hint">8 个主要类型的均分在 3.4~3.7 之间，轮廓接近圆形——用户对类型没有明显偏好差。</p>
+      <div id="radarBox"></div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3>类型共现 lift 排行 <span class="sub">lift &gt; 1 表示正相关</span></h3>
+      <p class="hint">两个类型经常一起出现时，lift 显著大于 1，可作为组合推荐的依据。</p>
+      <table class="tb"><thead><tr><th>类型组合</th><th class="num">共现次数</th><th class="num">support</th><th class="num">lift</th></tr></thead><tbody id="coTable"></tbody></table>
+    </div>
+    <div class="card">
+      <h3>均分最高 / 最低的类型</h3>
+      <p class="hint">样本量小的类型均分波动大，看结论时要结合评价数。</p>
+      <table class="tb"><thead><tr><th>类型</th><th class="num">评价数</th><th class="num">影片数</th><th class="num">均分</th></tr></thead><tbody id="genreTopTable"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 时间 ========== -->
+<section class="panel" id="p-time">
+  <div class="grid g23">
+    <div class="card">
+      <h3>评分量年度趋势</h3>
+      <p class="hint">2017 年达峰后回落，2018 年是数据集截断而非用户流失。</p>
+      <div id="yearChart"></div>
+    </div>
+    <div class="card">
+      <h3>按星期的活跃度</h3>
+      <p class="hint">周末略高于工作日，但差距不大。</p>
+      <div id="weekChart"></div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3>按小时的活跃度</h3>
+      <p class="hint">时间戳为 <b>UTC</b>：0~6 点（UTC）最密集，13~18 点最稀疏。换算成美东时间是前一日 19 点至凌晨 1 点，正是观影高峰。</p>
+      <div id="hourChart"></div>
+    </div>
+    <div class="card">
+      <h3>星期 × 小时热力图</h3>
+      <p class="hint">颜色越深评分越密集。横向是 0~23 点（UTC），纵向是周一到周日。左上角深色块对应北美周日晚间。</p>
+      <div id="heatBox"></div>
+      <div class="legend"><span><i style="background:#EFF3F7"></i>低</span><span><i style="background:#4E86B8"></i>中</span><span><i style="background:#1B4B7A"></i>高</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 模型 ========== -->
+<section class="panel" id="p-model">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="kpi g"><div class="k">ALS · RMSE</div><div class="v" id="m1">–</div><div class="d">越低越好</div></div>
+    <div class="kpi g"><div class="k">ALS · MAE</div><div class="v" id="m2">–</div><div class="d">越低越好</div></div>
+    <div class="kpi"><div class="k">最优基线 RMSE</div><div class="v" id="m3">–</div><div class="d">物品均值法</div></div>
+    <div class="kpi a"><div class="k">相对提升</div><div class="v" id="m4">–</div><div class="d">vs 最优基线</div></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>模型对比 <span class="sub">RMSE 越低越好</span></h3>
+      <p class="hint">ALS 在 RMSE 与 MAE 两个指标上同时最优，不是单指标偶然。</p>
+      <div class="rows" id="cmpRows"></div>
+    </div>
+    <div class="card">
+      <h3>Top-10 命中率双口径</h3>
+      <p class="hint">全库口径极低是显式反馈 ALS 做排序的固有短板——它优化 RMSE，不优化排序。</p>
+      <div class="rows" id="topnRows"></div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2);font-size:12px;color:var(--muted)" id="topnNote"></div>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3>超参网格搜索 <span class="sub">12 组</span></h3>
+      <p class="hint" id="bestLine">–</p>
+      <table class="tb"><thead><tr><th>rank</th><th>reg</th><th>iter</th><th class="num">RMSE</th><th class="num">MAE</th><th class="num">耗时</th></tr></thead><tbody id="gridTable"></tbody></table>
+    </div>
+    <div class="card">
+      <h3>参数敏感性</h3>
+      <p class="hint">迭代次数越多 RMSE 越低（数据量大没有过拟合）；正则过强会退化到均值基线。</p>
+      <div style="font-size:12px;color:var(--muted);margin:8px 0 2px">迭代次数 vs RMSE（rank=20, reg=0.1）</div>
+      <div id="iterChart"></div>
+      <div style="font-size:12px;color:var(--muted);margin:10px 0 2px">正则强度 vs RMSE（rank=20, iter=15）</div>
+      <div id="regChart"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 实时流 ========== -->
+<section class="panel" id="p-stream">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="kpi"><div class="k">最新窗口</div><div class="v mono" id="s1">–</div><div class="d">窗口起始时间</div></div>
+    <div class="kpi"><div class="k">累计事件</div><div class="v" id="s2">–</div><div class="d">曝光/播放/收藏/跳出</div></div>
+    <div class="kpi a"><div class="k">告警条数</div><div class="v" id="s3">–</div><div class="d">跳出率 ≥ 40%</div></div>
+    <div class="kpi g"><div class="k">已处理窗口</div><div class="v" id="s4">–</div><div class="d">1 分钟滚动窗口</div></div>
+  </div>
+
+  <div class="grid g3">
+    <div class="card">
+      <h3><span><span class="live-dot"></span>实时热门榜</span><span class="sub">1 分钟窗口</span></h3>
+      <p class="hint">按播放次数排 Top-10。</p>
+      <div class="rows" id="liveTop"></div>
+    </div>
+    <div class="card">
+      <h3><span>跳出率告警</span><span class="sub">5 分钟窗口</span></h3>
+      <p class="hint">阈值 40%，样本 ≥ 20 才判定。</p>
+      <div class="rows" id="liveAlerts"></div>
+    </div>
+    <div class="card">
+      <h3>全局指标时序</h3>
+      <p class="hint">每窗口的事件数与活跃用户数。</p>
+      <div id="liveChart"></div>
+      <table class="tb" style="margin-top:10px"><thead><tr><th>窗口</th><th class="num">事件</th><th class="num">活跃用户</th><th class="num">均分</th></tr></thead><tbody id="liveMetrics"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 推荐 ========== -->
+<section class="panel" id="p-rec">
+  <div class="card">
+    <h3>单用户推荐查询 <span class="sub">ALS 矩阵分解</span></h3>
+    <p class="hint">输入 MovieLens 用户 ID（1~162,541 有效），返回该用户最可能喜欢的 10 部片及推荐理由。</p>
+    <div class="search">
+      <input id="uid" type="number" placeholder="输入用户 ID，例如 100" value="100">
+      <button class="btn" id="goBtn">查询</button>
+      <div class="chips">
+        <span class="chip" data-u="100">100</span>
+        <span class="chip" data-u="1">1</span>
+        <span class="chip" data-u="500">500</span>
+        <span class="chip" data-u="999999">999999（冷启动）</span>
+      </div>
+    </div>
+    <div id="recWarn"></div>
+    <div id="recPrefs" style="margin-bottom:10px"></div>
+    <table class="tb" id="recTable">
+      <thead><tr><th style="width:34px">#</th><th>影片</th><th class="num" style="width:56px">年份</th><th class="num" style="width:70px">预测分</th><th style="width:230px">推荐理由</th></tr></thead>
+      <tbody id="recBody"></tbody>
+    </table>
+    <div class="empty" id="recEmpty" style="display:none"></div>
+  </div>
+</section>
+
+<footer>数据由 Spark 离线计算与实时流处理生成 · 每 2 秒可自动刷新</footer>
+</main>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= 基础工具 ================= */
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const fmt = n => (n === null || n === undefined || isNaN(n)) ? "–"
+  : Number(n).toLocaleString("en-US");
+const f1 = n => (n === null || n === undefined || isNaN(n)) ? "–" : Number(n).toFixed(1);
+const f3 = n => (n === null || n === undefined || isNaN(n)) ? "–" : Number(n).toFixed(3);
+
+function svgEl(tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function makeSvg(w, h){
+  const s = svgEl("svg", {class:"chart", viewBox:`0 0 ${w} ${h}`, preserveAspectRatio:"xMidYMid meet"});
+  return s;
+}
+function clear(node){ while (node.firstChild) node.removeChild(node.firstChild); }
+/* 取一个「好看的」坐标轴上限：能被 split 等分成 1/2/2.5/5×10^k 的整数刻度 */
+function niceCeil(v, split){
+  split = split || 4;
+  const raw = v / split;
+  const exp = Math.floor(Math.log10(raw));
+  const base = Math.pow(10, exp);
+  const cands = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  let step = base * 10;
+  for (const c of cands){
+    if (base * c >= raw){ step = base * c; break; }
+  }
+  return step * split;
+}
+
+/* ================= 横向排行条 ================= */
+function renderRows(box, items, opts){
+  opts = opts || {};
+  clear(box);
+  const max = opts.max || Math.max(1, ...items.map(d => d.value || 0));
+  items.forEach((d, i) => {
+    const row = document.createElement("div");
+    row.className = "row" + (opts.highlight && i < (opts.highlightN || 1) ? " top" : "");
+    if (d.tip) row.title = d.tip;
+    const pct = Math.max(2, Math.min(100, (d.value || 0) / max * 100));
+    row.innerHTML =
+      `<div class="n">${d.rank || (i + 1)}</div>
+       <div class="m"><div class="t">${d.label}${d.extra ? `<em>${d.extra}</em>` : ""}</div>
+       <div class="bar"><i></i></div></div>
+       <div class="v">${d.display !== undefined ? d.display : fmt(d.value)}</div>`;
+    box.appendChild(row);
+    requestAnimationFrame(() => { row.querySelector(".bar i").style.width = pct + "%"; });
+  });
+  if (!items.length) box.innerHTML = `<div class="empty">暂无数据</div>`;
+}
+
+/* ================= 折线图 ================= */
+function lineChart(box, points, opts){
+  opts = opts || {};
+  clear(box);
+  const W = opts.width || 640, H = opts.height || 220;
+  const padL = opts.padL || 44, padR = 12, padT = 14, padB = 30;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const vals = points.map(p => p.value || 0);
+  const minV = opts.min || 0;
+  const maxV = opts.max || niceCeil(Math.max(1, ...vals) * 1.05, 4);
+  const s = makeSvg(W, H);
+
+  /* Y 轴刻度：跨度大取整、跨度小取小数，避免整列都显示成同一个数 */
+  const span = maxV - minV;
+  const dec = span >= 10 ? 0 : (span >= 1 ? 1 : (span >= 0.1 ? 2 : 3));
+  const yLabel = v => dec === 0 ? fmt(Math.round(v)) : v.toFixed(dec);
+
+  for (let i = 0; i <= 4; i++){
+    const y = padT + ih * i / 4;
+    s.appendChild(svgEl("line", {class:"gl", x1:padL, y1:y, x2:W - padR, y2:y}));
+    const t = svgEl("text", {x:padL - 7, y:y + 3.5, "text-anchor":"end"});
+    t.textContent = yLabel(maxV - span * i / 4);
+    s.appendChild(t);
+  }
+  s.appendChild(svgEl("line", {class:"ax", x1:padL, y1:padT + ih, x2:W - padR, y2:padT + ih}));
+
+  const n = points.length;
+  const X = i => n <= 1 ? padL + iw / 2 : padL + iw * i / (n - 1);
+  const Y = v => padT + ih * (1 - (v - minV) / (maxV - minV));
+
+  const pts = points.map((p, i) => [X(i), Y(p.value || 0)]);
+  if (pts.length > 1){
+    const d = "M" + pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" L");
+    const area = d + ` L${pts[pts.length-1][0]},${padT+ih} L${pts[0][0]},${padT+ih} Z`;
+    const gid = "g" + Math.random().toString(36).slice(2, 8);
+    const defs = svgEl("defs", {});
+    const lg = svgEl("linearGradient", {id:gid, x1:0, y1:0, x2:0, y2:1});
+    lg.appendChild(svgEl("stop", {offset:"0%", "stop-color":"#2E6CA5", "stop-opacity":".18"}));
+    lg.appendChild(svgEl("stop", {offset:"100%", "stop-color":"#2E6CA5", "stop-opacity":"0"}));
+    defs.appendChild(lg); s.appendChild(defs);
+    s.appendChild(svgEl("path", {d:area, fill:`url(#${gid})`, stroke:"none"}));
+    s.appendChild(svgEl("path", {class:"ln", d}));
+  } else if (pts.length === 1){
+    /* 只有一个窗口时画一条水平参考线，避免看起来像图表坏了 */
+    const y = pts[0][1];
+    s.appendChild(svgEl("line", {
+      x1: padL, y1: y, x2: W - padR, y2: y,
+      stroke: "#2E6CA5", "stroke-width": 2, "stroke-dasharray": "5 4", opacity: ".75"
+    }));
+    const t = svgEl("text", {x: W - padR, y: y - 7, "text-anchor": "end",
+                             style: "font-size:10px;fill:#5B6875;font-weight:600"});
+    t.textContent = "仅 1 个窗口 · " + fmt(vals[0]);
+    s.appendChild(t);
+  }
+  const step = Math.ceil(n / (opts.xTicks || 12));
+  points.forEach((p, i) => {
+    if ((n <= 26 && !opts.xTicks) || i % step === 0){
+      const t = svgEl("text", {x:X(i), y:padT + ih + 17, "text-anchor":"middle"});
+      t.textContent = p.label;
+      s.appendChild(t);
+    }
+    if (n <= 26){
+      s.appendChild(svgEl("circle", {class:"pt", cx:X(i), cy:Y(p.value || 0), r:2.6}));
+    }
+  });
+  box.appendChild(s);
+}
+
+/* ================= 热力图 ================= */
+function heatGrid(box, cells, opts){
+  clear(box);
+  const rows = opts.rows, cols = opts.cols, rowLabels = opts.rowLabels, colLabels = opts.colLabels;
+  const padL = 34, padT = 16, cell = opts.cell || 19, gap = 2;
+  const W = padL + cols * (cell + gap), H = padT + rows * (cell + gap) + 6;
+  const s = makeSvg(W, H);
+  const max = Math.max(1, ...cells.map(c => c.v || 0));
+  const color = v => {
+    const t = Math.pow((v || 0) / max, .88);
+    const c1 = [241,245,249], c2 = [27,75,122];
+    const m = c1.map((x, i) => Math.round(x + (c2[i] - x) * t));
+    return `rgb(${m[0]},${m[1]},${m[2]})`;
+  };
+  colLabels.forEach((lb, j) => {
+    if (j % opts.colStep === 0){
+      const t = svgEl("text", {x:padL + j * (cell + gap) + cell / 2, y:padT - 5, "text-anchor":"middle"});
+      t.textContent = lb; s.appendChild(t);
+    }
+  });
+  rowLabels.forEach((lb, i) => {
+    const t = svgEl("text", {x:padL - 6, y:padT + i * (cell + gap) + cell / 2 + 3.5, "text-anchor":"end"});
+    t.textContent = lb; s.appendChild(t);
+  });
+  cells.forEach(c => {
+    const r = svgEl("rect", {
+      x: padL + c.c * (cell + gap), y: padT + c.r * (cell + gap),
+      width: cell, height: cell, rx: 2.5, fill: color(c.v)
+    });
+    const tip = svgEl("title", {});
+    tip.textContent = `${rowLabels[c.r]} ${colLabels[c.c]}时：${fmt(c.v)} 条`;
+    r.appendChild(tip);
+    s.appendChild(r);
+  });
+  box.appendChild(s);
+}
+
+/* ================= 雷达图 ================= */
+function radarChart(box, labels, values, opts){
+  clear(box);
+  opts = opts || {};
+  const W = 340, H = 300, cx = W / 2, cy = H / 2 + 4, R = 96;
+  const s = makeSvg(W, H);
+  const n = labels.length;
+  const min = opts.min, max = opts.max;
+  const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n;
+
+  for (let k = 1; k <= 3; k++){
+    const rr = R * k / 3;
+    const pts = [];
+    for (let i = 0; i < n; i++) pts.push([cx + rr * Math.cos(ang(i)), cy + rr * Math.sin(ang(i))]);
+    s.appendChild(svgEl("polygon", {
+      points: pts.map(p => p.join(",")).join(" "),
+      fill: "none", stroke: "#E6ECF2", "stroke-width": 1
+    }));
+  }
+  for (let i = 0; i < n; i++){
+    s.appendChild(svgEl("line", {
+      x1: cx, y1: cy, x2: cx + R * Math.cos(ang(i)), y2: cy + R * Math.sin(ang(i)),
+      stroke: "#EDF1F5", "stroke-width": 1
+    }));
+  }
+  const pts = values.map((v, i) => {
+    const t = Math.max(0, Math.min(1, (v - min) / (max - min)));
+    const rr = R * (0.28 + 0.72 * t);
+    return [cx + rr * Math.cos(ang(i)), cy + rr * Math.sin(ang(i))];
+  });
+  s.appendChild(svgEl("polygon", {
+    points: pts.map(p => p.join(",")).join(" "),
+    fill: "rgba(46,108,165,.18)", stroke: "#2E6CA5", "stroke-width": 2
+  }));
+  pts.forEach(p => s.appendChild(svgEl("circle", {cx:p[0], cy:p[1], r:2.8, fill:"#2E6CA5"})));
+  labels.forEach((lb, i) => {
+    const lx = cx + (R + 26) * Math.cos(ang(i));
+    const ly = cy + (R + 26) * Math.sin(ang(i));
+    const t = svgEl("text", {
+      x: lx, y: ly + 3.5,
+      "text-anchor": Math.abs(lx - cx) < 12 ? "middle" : (lx > cx ? "start" : "end")
+    });
+    t.textContent = lb;
+    s.appendChild(t);
+    const vt = svgEl("text", {
+      x: lx, y: ly + 15,
+      "text-anchor": Math.abs(lx - cx) < 12 ? "middle" : (lx > cx ? "start" : "end"),
+      style: "font-size:9.5px;fill:#9AA7B4"
+    });
+    vt.textContent = Number(values[i]).toFixed(2);
+    s.appendChild(vt);
+  });
+  box.appendChild(s);
+}
+
+/* ================= 请求封装 ================= */
+async function getJSON(url){
+  const r = await fetch(url, {cache:"no-store"});
+  const j = await r.json();
+  if (j && j.error) throw new Error(j.error);
+  return j;
+}
+
+/* ================= 各面板渲染 ================= */
+const WD = ["周一","周二","周三","周四","周五","周六","周日"];
+let rankCache = {hot:[], best:[]};
+
+async function loadStatus(){
+  /* 顶栏状态灯与产物清单属于内部自检，不在展示界面出现，这里保留空实现 */
+}
+
+
+async function loadScreen(){
+  const [ov, hot, best, gen, tm, md, st, wc] = await Promise.all([
+    getJSON("/api/overview"), getJSON("/api/rank?kind=hot"), getJSON("/api/rank?kind=best"),
+    getJSON("/api/genres"), getJSON("/api/time"), getJSON("/api/model"),
+    getJSON("/api/stream"), getJSON("/api/wordcloud")
+  ]);
+  const o = ov.overview || {};
+  $("#sc1").textContent = fmt(o.n_ratings);
+  $("#sc2").textContent = fmt(o.n_users);
+  $("#sc3").textContent = fmt(o.n_movies);
+  const als = (md.compare || []).find(r => String(r.model).indexOf("ALS") === 0) || {};
+  $("#sc4").textContent = Number(als.rmse || 0).toFixed(4);
+
+  renderRows($("#scHot"), (hot.rows || []).slice(0, 8).map(r => ({
+    label: r.title, extra: (r.year ? r.year + " · " : "") + fmt(r.votes) + " 人评",
+    value: r.votes, display: Number(r.avg_rating).toFixed(2), tip: r.title_en || ""
+  })), {highlight:true, highlightN:1});
+
+  renderRows($("#scBest"), (best.rows || []).slice(0, 8).map(r => ({
+    label: r.title, extra: fmt(r.votes) + " 人评",
+    value: r.bayes_rating, display: Number(r.bayes_rating).toFixed(2), tip: r.title_en || ""
+  })), {highlight:true, highlightN:1});
+
+  renderRows($("#scGenre"), (gen.stats || []).slice(0, 6).map(r => ({
+    label: r.genre, value: r.n_ratings, display: fmt(r.n_ratings)
+  })), {});
+
+  const yrs = (tm.by_year || []).filter(r => r.n_ratings);
+  lineChart($("#scYear"), yrs.map(r => ({label: String(r.year), value: r.n_ratings})), {height:170, width:400, xTicks:5});
+
+  if (st.has_data){
+    $("#scLive").innerHTML = "<span>窗口<b>" + (st.window || "–") + "</b></span><span>累计事件<b>" + fmt(st.total_events) + "</b></span><span>告警<b>" + (st.alerts || []).length + "</b></span><span>窗口数<b>" + st.windows + "</b></span>";
+    lineChart($("#scLiveChart"), (st.metrics || []).map(r => ({label: String(r["窗口起"]).slice(0, 5), value: r.events})), {height:130, width:400});
+  } else {
+    $("#scLive").innerHTML = "<span style='color:#6E88A3'>暂无实时数据（先跑 04_stream_job.py + 04_stream_producer.py）</span>";
+    clear($("#scLiveChart"));
+  }
+
+  const words = (wc.words || []).slice(0, 50);
+  const box = $("#scCloud"); clear(box);
+  const mx = words.length ? words[0].value : 1;
+  const colors = ["#7FD3FF", "#FFD08A", "#9AD8B0", "#C6B6FF", "#FF9E9E", "#9FC3E8"];
+  words.forEach((w, i) => {
+    const sp = document.createElement("span");
+    sp.textContent = w.text;
+    const r = w.value / mx;
+    sp.style.fontSize = (12 + r * 20).toFixed(1) + "px";
+    sp.style.color = colors[i % colors.length];
+    sp.style.fontWeight = r > 0.45 ? "700" : "500";
+    sp.style.opacity = (0.55 + 0.45 * r).toFixed(2);
+    if (i % 9 === 4) sp.style.transform = "rotate(-12deg)";
+    if (i % 11 === 7) sp.style.transform = "rotate(10deg)";
+    sp.title = w.text + " × " + fmt(w.value);
+    box.appendChild(sp);
+  });
+
+  const items = [
+    ...(hot.rows || []).slice(0, 8).map(r => "<b>★</b> " + r.title),
+    ...(best.rows || []).slice(0, 8).map(r => "<b>◆</b> " + r.title)
+  ].join("　　·　　");
+  $("#scTicker").innerHTML = "<span>" + items + "　　·　　" + items + "</span>";
+}
+
+async function loadOverview(){
+  const d = await getJSON("/api/overview");
+  const o = d.overview || {};
+  $("#k1").textContent = fmt(o.n_ratings);
+  $("#k2").textContent = fmt(o.n_users);
+  $("#k2d").textContent = fmt(o.n_movies) + " 部电影参与建模";
+  $("#k3").textContent = ((o.sparsity || 0) * 100).toFixed(1) + "%";
+  $("#k4").textContent = Number(o.avg_rating || 0).toFixed(2);
+
+  const dist = d.rating_dist || [];
+  const maxP = Math.max(...dist.map(r => r.pct || 0));
+  const box = $("#distBars");
+  clear(box);
+  dist.forEach(r => {
+    const c = document.createElement("div");
+    c.className = "c";
+    const pct = (r.pct || 0) * 100;
+    c.innerHTML = `<div class="p">${pct.toFixed(1)}%</div>
+      <div class="b${pct === maxP * 100 ? " hi" : ""}"></div>
+      <div class="x">${r.rating}</div>`;
+    box.appendChild(c);
+    requestAnimationFrame(() => {
+      c.querySelector(".b").style.height = Math.max(3, pct / (maxP * 100) * 118) + "px";
+    });
+  });
+
+  const levels = d.user_levels || [];
+  renderRows($("#levelRows"), levels.map(r => ({
+    label: r.level,
+    extra: `${fmt(r.n_users)} 人`,
+    value: r.n_ratings,
+    display: fmt(r.n_ratings)
+  })));
+
+  const q = d.quality || {};
+  $("#dqTable").innerHTML = `
+    <tr><td style="color:#65727F">清洗前 / 后行数</td><td class="num">${fmt(q.rows)} / ${fmt(q.rows_after_clean)}</td></tr>
+    <tr><td style="color:#65727F">删除行数</td><td class="num">${fmt(q.rows_removed)}</td></tr>
+    <tr><td style="color:#65727F">重复用户-电影对</td><td class="num">${fmt(q.duplicate_user_movie_pairs)}</td></tr>
+    <tr><td style="color:#65727F">类型展开行数</td><td class="num">${fmt(q.movie_genre_rows)}</td></tr>`;
+
+  renderRows($("#cleanRows"), [
+    {label:"原始评分行", value:q.rows, display:fmt(q.rows)},
+    {label:"清洗后行", value:q.rows_after_clean, display:fmt(q.rows_after_clean)},
+    {label:"删除行", value:Math.max(1, q.rows_removed || 0), display:fmt(q.rows_removed)},
+    {label:"电影数", value:q.movies, display:fmt(q.movies)}
+  ]);
+}
+
+async function loadRank(){
+  const [hot, best] = await Promise.all([getJSON("/api/rank?kind=hot"), getJSON("/api/rank?kind=best")]);
+  rankCache.hot = (hot.rows || []).slice(0, 10);
+  rankCache.best = (best.rows || []).slice(0, 10);
+
+  renderRows($("#hotRows"), rankCache.hot.map(r => ({
+    label: r.title, extra: r.year, value: r.votes, display: fmt(r.votes) + " 人", tip: r.title_en || ""
+  })), {highlight:true, highlightN:3});
+
+  renderRows($("#bestRows"), rankCache.best.map(r => ({
+    label: r.title, extra: r.year, value: r.bayes_rating, display: Number(r.bayes_rating).toFixed(2),
+    tip: r.title_en || ""
+  })), {highlight:true, highlightN:3});
+
+  // 名次差
+  const posH = {}, posB = {};
+  rankCache.hot.forEach((r, i) => posH[r.movie_id] = i + 1);
+  rankCache.best.forEach((r, i) => posB[r.movie_id] = i + 1);
+  const all = new Set([...Object.keys(posH), ...Object.keys(posB)]);
+  const diffs = [];
+  all.forEach(id => {
+    const a = posH[id], b = posB[id];
+    if (a && b) diffs.push({id, a, b, d: Math.abs(a - b),
+      title: (rankCache.hot.find(x => x.movie_id == id) || rankCache.best.find(x => x.movie_id == id)).title});
+  });
+  diffs.sort((x, y) => y.d - x.d);
+  $("#diffTable").innerHTML = diffs.slice(0, 6).map(x =>
+    `<tr><td>${x.title}</td><td class="num">${x.a}</td><td class="num">${x.b}</td><td class="num hl">${x.d}</td></tr>`
+  ).join("") || `<tr><td colspan="4" style="color:#8A97A4">两榜无重叠影片</td></tr>`;
+
+  const byStd = [...rankCache.hot].sort((a, b) => (b.std_rating || 0) - (a.std_rating || 0));
+  $("#stdTable").innerHTML = byStd.slice(0, 6).map(r =>
+    `<tr><td>${r.title}</td><td class="num">${fmt(r.votes)}</td><td class="num">${Number(r.avg_rating).toFixed(2)}</td><td class="num hl">${Number(r.std_rating).toFixed(2)}</td></tr>`
+  ).join("");
+}
+
+async function loadGenre(){
+  const d = await getJSON("/api/genres");
+  const st = d.stats || [];
+  renderRows($("#genreRows"), st.slice(0, 12).map(r => ({
+    label: r.genre, extra: `${fmt(r.n_movies)} 部`, value: r.n_ratings, display: fmt(r.n_ratings)
+  })));
+
+  const top8 = st.slice(0, 8);
+  radarChart($("#radarBox"), top8.map(r => r.genre), top8.map(r => r.avg_rating),
+             {min: 3.2, max: 3.75});
+
+  $("#coTable").innerHTML = (d.cooccur || []).slice(0, 8).map(r =>
+    `<tr><td>${r.g1} + ${r.g2}</td><td class="num">${fmt(r.pair_cnt)}</td>
+     <td class="num">${Number(r.support).toFixed(3)}</td>
+     <td class="num hl">${Number(r.lift).toFixed(2)}</td></tr>`
+  ).join("");
+
+  const byAvg = [...st].filter(r => (r.n_ratings || 0) >= 2000).sort((a, b) => b.avg_rating - a.avg_rating);
+  const pick = [...byAvg.slice(0, 3), ...byAvg.slice(-3)];
+  $("#genreTopTable").innerHTML = pick.map(r =>
+    `<tr><td>${r.genre}</td><td class="num">${fmt(r.n_ratings)}</td>
+     <td class="num">${fmt(r.n_movies)}</td>
+     <td class="num hl">${Number(r.avg_rating).toFixed(2)}</td></tr>`
+  ).join("");
+}
+
+async function loadTime(){
+  const d = await getJSON("/api/time");
+  const yr = (d.by_year || []).filter(r => r.year >= 1996);
+  lineChart($("#yearChart"), yr.map(r => ({label: r.year, value: r.n_ratings})), {xTicks: 10});
+
+  const wk = d.by_weekday || [];
+  lineChart($("#weekChart"), wk.map(r => ({label: WD[(r.weekday - 1) % 7], value: r.n_ratings})), {xTicks: 7});
+
+  const hr = d.by_hour || [];
+  lineChart($("#hourChart"), hr.map(r => ({label: r.hour, value: r.n_ratings})), {xTicks: 24, height: 200});
+
+  const cells = (d.heatmap || []).map(r => ({r: (r.weekday - 1) % 7, c: r.hour, v: r.n_ratings}));
+  heatGrid($("#heatBox"), cells, {
+    rows: 7, cols: 24, rowLabels: WD,
+    colLabels: Array.from({length: 24}, (_, i) => i), colStep: 3, cell: 17
+  });
+}
+
+async function loadModel(){
+  const d = await getJSON("/api/model");
+  const cmp = d.compare || [];
+  const als = cmp.find(r => String(r.model).indexOf("ALS") === 0) || {};
+  const bases = cmp.filter(r => String(r.model).indexOf("基线") === 0);
+  const bestBase = bases.reduce((a, b) => (a.rmse < b.rmse ? a : b), bases[0] || {});
+
+  $("#m1").textContent = Number(als.rmse || 0).toFixed(4);
+  $("#m2").textContent = Number(als.mae || 0).toFixed(4);
+  $("#m3").textContent = Number(bestBase.rmse || 0).toFixed(4);
+  const imp = bestBase.rmse ? (bestBase.rmse - als.rmse) / bestBase.rmse * 100 : 0;
+  $("#m4").textContent = "↓ " + imp.toFixed(1) + "%";
+
+  renderRows($("#cmpRows"), cmp.map(r => ({
+    label: r.model, value: r.rmse, display: Number(r.rmse).toFixed(4)
+  })), {max: 1.2, highlight:false});
+
+  // 双口径
+  const mt = d.metrics_text || "";
+  const grab = re => { const m = mt.match(re); return m ? m[1] : null; };
+  const p1 = grab(/P@10=([\d.]+)\s+R@10[\s\S]*?全库/);
+  const p2 = grab(/\(b\)[^\n]*P@10=([\d.]+)/);
+  const p3 = grab(/\(c\)[^\n]*P@10=([\d.]+)/);
+  const items = [
+    {label:"全库排序 59,047 部", value: parseFloat(p1 || 0), display: p1 || "–"},
+    {label:"候选池 · ALS 11,451 部", value: parseFloat(p2 || 0), display: p2 || "–"},
+    {label:"候选池 · 热门基线", value: parseFloat(p3 || 0), display: p3 || "–"}
+  ];
+  renderRows($("#topnRows"), items, {max: 0.07});
+  $("#topnNote").innerHTML = "相关性阈值 rating ≥ 4.0，评测用户 978 人（随机抽 1,000）。候选池 = 评价数 ≥ 50 的 11,451 部热门片。";
+
+  // 网格
+  const grid = (d.grid || []).slice().sort((a, b) => a.rmse - b.rmse);
+  $("#bestLine").textContent = d.best || "";
+  $("#gridTable").innerHTML = grid.map(r => {
+    const bestRow = r.rmse === grid[0].rmse;
+    return `<tr${bestRow ? ' style="background:#F2F8F4"' : ""}>
+      <td>${r.rank}</td><td>${r.reg}</td><td>${r.iter}</td>
+      <td class="num ${bestRow ? "hl" : ""}">${Number(r.rmse).toFixed(4)}</td>
+      <td class="num">${Number(r.mae).toFixed(4)}</td>
+      <td class="num">${Number(r.fit_sec).toFixed(1)}s</td></tr>`;
+  }).join("");
+
+  // 参数曲线
+  const iters = grid.filter(r => r.rank === 20 && r.reg === 0.1).sort((a, b) => a.iter - b.iter);
+  const iv = iters.map(r => r.rmse);
+  lineChart($("#iterChart"), iters.map(r => ({label:"iter=" + r.iter, value: r.rmse})),
+            {height:150, min: Math.min(...iv) - 0.003, max: Math.max(...iv) + 0.003});
+  const regs = grid.filter(r => r.rank === 20 && r.iter === 15).sort((a, b) => a.reg - b.reg);
+  const rv = regs.map(r => r.rmse);
+  lineChart($("#regChart"), regs.map(r => ({label:"reg=" + r.reg, value: r.rmse})),
+            {height:150, min: Math.min(...rv) - 0.02, max: Math.max(...rv) + 0.02});
+}
+
+async function loadStream(){
+  const d = await getJSON("/api/stream");
+  if (!d.has_data){
+    $("#s1").textContent = "–";
+    ["#liveTop","#liveAlerts"].forEach(s => $(s).innerHTML = `<div class="empty">还没有实时数据<br><span style="font-size:12px">先跑 04_stream_job.py 与 04_stream_producer.py</span></div>`);
+    $("#liveMetrics").innerHTML = "";
+    clear($("#liveChart"));
+    return;
+  }
+  $("#s1").textContent = d.window || "–";
+  $("#s2").textContent = fmt(d.total_events);
+  $("#s3").textContent = (d.alerts || []).length;
+  $("#s4").textContent = d.windows;
+
+  renderRows($("#liveTop"), (d.top || []).map(r => ({
+    label: r.title, value: r.plays, display: fmt(r.plays)
+  })), {highlight:true, highlightN:1});
+
+  renderRows($("#liveAlerts"), (d.alerts || []).map(r => ({
+    label: r.title,
+    extra: `${r.views} 曝光 / ${r.skips} 跳出`,
+    value: (r.skip_rate || 0) * 100,
+    display: ((r.skip_rate || 0) * 100).toFixed(0) + "%"
+  })), {highlight:true, highlightN:2, max:100});
+
+  const ms = d.metrics || [];
+  lineChart($("#liveChart"), ms.map(r => ({label: r["窗口起"], value: r.events})),
+            {height:150, width:400, padL:42, xTicks:6});
+  $("#liveMetrics").innerHTML = ms.slice(-6).reverse().map(r =>
+    `<tr><td class="mono">${r["窗口起"]}</td><td class="num">${fmt(r.events)}</td>
+     <td class="num">${fmt(r.active_users)}</td>
+     <td class="num">${r.avg_rating ? Number(r.avg_rating).toFixed(2) : "–"}</td></tr>`
+  ).join("");
+}
+
+async function loadRec(uid){
+  const warnBox = $("#recWarn"), body = $("#recBody"), empty = $("#recEmpty");
+  warnBox.innerHTML = ""; empty.style.display = "none";
+  $("#recPrefs").innerHTML = "";
+  try{
+    const d = await getJSON("/api/recommend?user=" + encodeURIComponent(uid));
+    if (d.warn) warnBox.innerHTML = `<div class="warnbar">${d.warn}</div>`;
+    if (d.cold_start){
+      $("#recPrefs").innerHTML = `<div class="warnbar">用户 ${uid} 无历史评分 → 冷启动兜底，返回贝叶斯口碑榜</div>`;
+    } else if ((d.prefs || []).length){
+      $("#recPrefs").innerHTML = `<div style="font-size:12.5px;color:#65727F;margin-bottom:8px">该用户偏好的类型（历史评分 ≥ 4 的影片）：
+        ${d.prefs.map(g => `<span class="tag">${g}</span>`).join(" ")}</div>`;
+    }
+    const rows = d.rows || [];
+    if (!rows.length){
+      body.innerHTML = ""; empty.style.display = "block";
+      empty.innerHTML = "<b>没有结果</b>该用户暂无预计算结果，试试 100、1 或 500";
+      return;
+    }
+    body.innerHTML = rows.map(r => {
+      const isCold = (r.reason || "").indexOf("冷启动") === 0;
+      return `<tr>
+        <td class="mono" style="color:#9AA7B4">${r.rank}</td>
+        <td style="font-weight:600">${r.title}${r.title_en ? `<div style="font-weight:400;font-size:11px;color:#9AA7B4;margin-top:1px">${r.title_en}</div>` : ""}</td>
+        <td class="num">${r.year || "–"}</td>
+        <td class="num hl">${Number(r.score).toFixed(3)}</td>
+        <td><span class="tag ${isCold ? "warn" : ""}">${r.reason}</span></td></tr>`;
+    }).join("");
+  }catch(e){
+    body.innerHTML = ""; empty.style.display = "block";
+    empty.innerHTML = `<b>查询失败</b>${e.message}`;
+  }
+}
+
+/* ================= 交互 ================= */
+let autoTimer = null, autoOn = false;
+function refreshAll(){
+  loadStatus();
+  const p = document.querySelector("nav a.on").dataset.p;
+  if (p === "screen") loadScreen();
+  else if (p === "overview") loadOverview();
+  else if (p === "rank") loadRank();
+  else if (p === "genre") loadGenre();
+  else if (p === "time") loadTime();
+  else if (p === "model") loadModel();
+  else if (p === "stream") loadStream();
+  else if (p === "rec") loadRec($("#uid").value || 100);
+}
+
+document.querySelectorAll("nav a").forEach(a => {
+  a.addEventListener("click", e => {
+    e.preventDefault();
+    activate(a.dataset.p, true);
+  });
+});
+
+function activate(name, push){
+  const link = document.querySelector(`nav a[data-p="${name}"]`);
+  if (!link) return;
+  document.querySelectorAll("nav a").forEach(x => x.classList.remove("on"));
+  link.classList.add("on");
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("on"));
+  const panel = $("#p-" + name);
+  if (panel) panel.classList.add("on");
+  if (push) history.replaceState(null, "", "#" + name);
+  refreshAll();
+}
+
+$("#refreshBtn").addEventListener("click", () => {
+  refreshAll();
+  const b = $("#refreshBtn");
+  b.classList.add("on");
+  setTimeout(() => b.classList.remove("on"), 400);
+});
+
+$("#autoBtn").addEventListener("click", () => {
+  autoOn = !autoOn;
+  $("#autoBtn").classList.toggle("on", autoOn);
+  if (autoOn){
+    autoTimer = setInterval(() => {
+      const p = document.querySelector("nav a.on").dataset.p;
+      if (p === "stream") loadStream();
+      else if (p === "overview") loadOverview();
+      loadStatus();
+    }, 2000);
+  } else {
+    clearInterval(autoTimer);
+  }
+});
+
+$("#goBtn").addEventListener("click", () => loadRec($("#uid").value || 100));
+$("#uid").addEventListener("keydown", e => { if (e.key === "Enter") loadRec($("#uid").value || 100); });
+document.querySelectorAll(".chip").forEach(c => {
+  c.addEventListener("click", () => { $("#uid").value = c.dataset.u; loadRec(c.dataset.u); });
+});
+
+
+/* 大屏时钟 */
+function tickClock(){
+  const el = document.getElementById("scClock");
+  if (!el) return;
+  const d = new Date();
+  const p2 = n => String(n).padStart(2, "0");
+  el.textContent = p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+/* 启动 */
+const initPanel = (location.hash || "").replace("#", "");
+loadStatus();
+if (initPanel && document.querySelector(`nav a[data-p="${initPanel}"]`)) activate(initPanel, false);
+else loadOverview();
+})();
+</script>
+</body>
+</html>
