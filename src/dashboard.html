@@ -649,6 +649,7 @@ function renderRows(box, items, opts){
 function lineChart(box, points, opts){
   opts = opts || {};
   clear(box);
+  if (!points || !points.length){ box.innerHTML = '<div class="empty">暂无数据</div>'; return; }
   const W = opts.width || 640, H = opts.height || 220;
   const padL = opts.padL || 44, padR = 12, padT = 14, padB = 30;
   const iw = W - padL - padR, ih = H - padT - padB;
@@ -716,6 +717,7 @@ function lineChart(box, points, opts){
 /* ================= 热力图 ================= */
 function heatGrid(box, cells, opts){
   clear(box);
+  if (!cells || !cells.length){ box.innerHTML = '<div class="empty">暂无数据</div>'; return; }
   const rows = opts.rows, cols = opts.cols, rowLabels = opts.rowLabels, colLabels = opts.colLabels;
   const padL = 34, padT = 16, cell = opts.cell || 19, gap = 2;
   const W = padL + cols * (cell + gap), H = padT + rows * (cell + gap) + 6;
@@ -755,6 +757,7 @@ function heatGrid(box, cells, opts){
 /* ================= 雷达图 ================= */
 function radarChart(box, labels, values, opts){
   clear(box);
+  if (!labels || !labels.length){ box.innerHTML = '<div class="empty">暂无数据</div>'; return; }
   opts = opts || {};
   const W = 340, H = 300, cx = W / 2, cy = H / 2 + 4, R = 96;
   const s = makeSvg(W, H);
@@ -835,7 +838,7 @@ async function loadScreen(){
   $("#sc2").textContent = fmt(o.n_users);
   $("#sc3").textContent = fmt(o.n_movies);
   const als = (md.compare || []).find(r => String(r.model).indexOf("ALS") === 0) || {};
-  $("#sc4").textContent = Number(als.rmse || 0).toFixed(4);
+  $("#sc4").textContent = (md.compare || []).length ? Number(als.rmse || 0).toFixed(4) : "–";
 
   renderRows($("#scHot"), (hot.rows || []).slice(0, 8).map(r => ({
     label: r.title, extra: (r.year ? r.year + " · " : "") + fmt(r.votes) + " 人评",
@@ -893,13 +896,14 @@ async function loadOverview(){
   $("#k1").textContent = fmt(o.n_ratings);
   $("#k2").textContent = fmt(o.n_users);
   $("#k2d").textContent = fmt(o.n_movies) + " 部电影参与建模";
-  $("#k3").textContent = ((o.sparsity || 0) * 100).toFixed(1) + "%";
-  $("#k4").textContent = Number(o.avg_rating || 0).toFixed(2);
+  $("#k3").textContent = o.sparsity == null ? "–" : ((o.sparsity || 0) * 100).toFixed(1) + "%";
+  $("#k4").textContent = o.avg_rating == null ? "–" : Number(o.avg_rating).toFixed(2);
 
   const dist = d.rating_dist || [];
   const maxP = Math.max(...dist.map(r => r.pct || 0));
   const box = $("#distBars");
   clear(box);
+  if (!dist.length) box.innerHTML = '<div class="empty">暂无数据</div>';
   dist.forEach(r => {
     const c = document.createElement("div");
     c.className = "c";
@@ -1023,11 +1027,12 @@ async function loadModel(){
   const bases = cmp.filter(r => String(r.model).indexOf("基线") === 0);
   const bestBase = bases.reduce((a, b) => (a.rmse < b.rmse ? a : b), bases[0] || {});
 
-  $("#m1").textContent = Number(als.rmse || 0).toFixed(4);
-  $("#m2").textContent = Number(als.mae || 0).toFixed(4);
-  $("#m3").textContent = Number(bestBase.rmse || 0).toFixed(4);
+  const hasCmp = cmp.length > 0;
+  $("#m1").textContent = hasCmp ? Number(als.rmse || 0).toFixed(4) : "–";
+  $("#m2").textContent = hasCmp ? Number(als.mae || 0).toFixed(4) : "–";
+  $("#m3").textContent = hasCmp ? Number(bestBase.rmse || 0).toFixed(4) : "–";
   const imp = bestBase.rmse ? (bestBase.rmse - als.rmse) / bestBase.rmse * 100 : 0;
-  $("#m4").textContent = "↓ " + imp.toFixed(1) + "%";
+  $("#m4").textContent = hasCmp ? "↓ " + imp.toFixed(1) + "%" : "–";
 
   renderRows($("#cmpRows"), cmp.map(r => ({
     label: r.model, value: r.rmse, display: Number(r.rmse).toFixed(4)
@@ -1057,7 +1062,7 @@ async function loadModel(){
       <td class="num ${bestRow ? "hl" : ""}">${Number(r.rmse).toFixed(4)}</td>
       <td class="num">${Number(r.mae).toFixed(4)}</td>
       <td class="num">${Number(r.fit_sec).toFixed(1)}s</td></tr>`;
-  }).join("");
+  }).join("") || `<tr><td colspan="6" style="color:#A1A1AA">暂无数据</td></tr>`;
 
   // 参数曲线
   const iters = grid.filter(r => r.rank === 20 && r.reg === 0.1).sort((a, b) => a.iter - b.iter);
@@ -1074,6 +1079,9 @@ async function loadStream(){
   const d = await getJSON("/api/stream");
   if (!d.has_data){
     $("#s1").textContent = "–";
+    $("#s2").textContent = "–";
+    $("#s3").textContent = "–";
+    $("#s4").textContent = "–";
     ["#liveTop","#liveAlerts"].forEach(s => $(s).innerHTML = `<div class="empty">还没有实时数据<br><span style="font-size:12px">先跑 04_stream_job.py 与 04_stream_producer.py</span></div>`);
     $("#liveMetrics").innerHTML = "";
     clear($("#liveChart"));
@@ -1136,7 +1144,9 @@ async function loadRec(uid){
     }).join("");
   }catch(e){
     body.innerHTML = ""; empty.style.display = "block";
-    empty.innerHTML = `<b>查询失败</b>${e.message}`;
+    empty.innerHTML = /03_recommend_als/.test(e.message)
+      ? "<b>还没有推荐结果</b>先运行 03_recommend_als.py 生成模型与推荐，再回来查询"
+      : `<b>查询失败</b>${e.message}`;
   }
 }
 

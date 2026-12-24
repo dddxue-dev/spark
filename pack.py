@@ -29,7 +29,7 @@ DIST = ROOT / "dist"
 
 # ---------- 复制规则 ----------
 COPY_DIRS = ["src", "data", "output", "docs", "sql", "hadoop"]
-COPY_FILES = ["requirements.txt", "run_all.sh", "run_all.py", "README.md"]
+COPY_FILES = ["requirements.txt", "run_all.sh", "run_all.py", "reset_demo.py", "README.md"]
 
 SKIP_NAMES = {
     "__pycache__", ".git", ".docbuild", ".workbuddy-ai", ".slidep",
