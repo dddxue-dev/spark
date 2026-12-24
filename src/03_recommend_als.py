@@ -300,6 +300,8 @@ def main():
         C.OUT_MODEL / "factors.npz",
         user_ids=uf["id"].to_numpy(np.int32), user_factors=U,
         item_ids=mid_arr[keep].astype(np.int32), item_factors=X[keep],
+        # 全量物品因子：infer.py 单用户查询用，结果与 ALS 模型原生推荐一致
+        all_item_ids=mid_arr.astype(np.int32), all_item_factors=X,
     )
     print(f"  因子矩阵已导出：factors.npz（用户 {len(uf):,} × {U.shape[1]}，候选物品 {len(keep):,}）")
 
