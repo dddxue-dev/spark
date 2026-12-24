@@ -90,6 +90,37 @@ def setup_hadoop() -> str | None:
     return None
 
 
+def _ascii_spark_home() -> str | None:
+    """Windows 下让 Spark 的 jars 路径不含中文。
+
+    问题：项目目录含中文（D:\\大数据）且终端代码页为 UTF-8（chcp 65001，如 MSYS2
+    UCRT64）时，spark-submit.cmd 用 cmd 的 for /f 读取 Java 启动器输出的命令行，
+    中文 classpath 会乱码，报「找不到或无法加载主类 SparkSubmit」。
+    做法：在纯 ASCII 位置建一个指向 pyspark 目录的目录联接（不需要管理员权限），
+    把 SPARK_HOME 指过去，classpath 就全是 ASCII。
+    """
+    if os.name != "nt":
+        return None
+    try:
+        import pyspark
+        import _winapi
+        real = Path(pyspark.__file__).resolve().parent
+        if all(ord(c) < 128 for c in str(real)):
+            return str(real)
+        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "pyspark_home_ascii"
+        if not (base / "jars").exists():
+            if base.exists():
+                try:
+                    os.rmdir(base)      # 只删联接本身，不动目标目录
+                except OSError:
+                    return None
+            base.parent.mkdir(parents=True, exist_ok=True)
+            _winapi.CreateJunction(str(real), str(base))
+        return str(base)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def get_spark(app: str = "movie-recsys", master: str = "local[*]",
               shuffle: int = 32, log_level: str = "WARN"):
     """创建/复用 SparkSession。local[*] 用满本机核心，本地开发足够。
@@ -100,6 +131,9 @@ def get_spark(app: str = "movie-recsys", master: str = "local[*]",
     ensure_dirs()
     setup_java()
     setup_hadoop()
+    sh = _ascii_spark_home()
+    if sh:
+        os.environ["SPARK_HOME"] = sh
     os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
     os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
 
