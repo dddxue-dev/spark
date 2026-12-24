@@ -262,11 +262,27 @@ _rec_cache: dict = {}
 _rec_lock = threading.Lock()
 
 
+def _rec_sig() -> tuple:
+    """关键产物指纹：文件增删/更新后自动失效缓存，不必重启看板。"""
+    paths = [MODEL / "recommendations.csv", MODEL / "factors.npz",
+             ROOT / "data/parquet/movies_genres", ROOT / "data/parquet/ratings"]
+    out = []
+    for p in paths:
+        try:
+            out.append(p.stat().st_mtime_ns if p.exists() else 0)
+        except OSError:
+            out.append(0)
+    return tuple(out)
+
+
 def _load_rec_assets():
     """懒加载：电影类型表 + 每用户偏爱类型 + 推荐结果。"""
     with _rec_lock:
-        if _rec_cache:
+        sig = _rec_sig()
+        if _rec_cache and _rec_cache.get("_sig") == sig:
             return _rec_cache
+        _rec_cache.clear()
+        _rec_cache["_sig"] = sig
         try:
             import pandas as pd
         except ImportError:
